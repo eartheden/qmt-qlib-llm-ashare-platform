@@ -1,4 +1,4 @@
-"""目标持仓生成 —— 融合双策略预测 + LLM 过滤 + 资金分配，输出跨端信号文件。"""
+"""目标持仓生成 —— 融合双策略预测 + LLM 过滤 + 资金分配，输出本地信号文件。"""
 
 from __future__ import annotations
 
@@ -51,7 +51,13 @@ def generate_signal(
         if df is None or df.empty:
             logger.warning(f"策略 {strategy.name} 无预测结果，跳过")
             continue
-        top = df.nlargest(strategy.topk, "score")
+        # 只保留正分标的：LightGBM 输出可为负，负分归一化会产生负权重被拒绝，
+        # 且负分代表模型看空，本就不应进入目标持仓。
+        positive = df[df["score"] > 0]
+        if positive.empty:
+            logger.warning(f"策略 {strategy.name} 无正分标的，跳过（空仓）")
+            continue
+        top = positive.nlargest(strategy.topk, "score")
         weights = (top["score"] / top["score"].sum() * strategy.capital_weight).to_dict()
         by_freq.setdefault(strategy.frequency, {}).update(weights)
 
@@ -77,7 +83,7 @@ def generate_signal(
 
 
 def write_signals(envelopes: list[SignalEnvelope]) -> list[str]:
-    """写入共享目录（.env 的 SIGNAL_DIR）。"""
+    """写入本地目录（.env 的 SIGNAL_DIR，全本地部署）。"""
     inbox = EnvSettings().SIGNAL_DIR
     paths = [env.save(inbox) for env in envelopes]
     for p in paths:

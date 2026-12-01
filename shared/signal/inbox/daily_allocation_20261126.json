@@ -1,0 +1,140 @@
+{
+  "strategy_name": "allocation",
+  "frequency": "daily",
+  "trade_date": "20261126",
+  "generated_at": "2026-12-01T19:35:59.600866",
+  "version": "1.0",
+  "checksum": "b11ac88757d4254778f9b0cdb75b44824a225eb2f4e763838af59696fa7ccb1a",
+  "payload": [
+    {
+      "symbol": "002463.SZ",
+      "target_weight": 0.133131,
+      "reason": "model"
+    },
+    {
+      "symbol": "000768.SZ",
+      "target_weight": 0.07381,
+      "reason": "model"
+    },
+    {
+      "symbol": "002074.SZ",
+      "target_weight": 0.055661,
+      "reason": "model"
+    },
+    {
+      "symbol": "002353.SZ",
+      "target_weight": 0.04121,
+      "reason": "model"
+    },
+    {
+      "symbol": "002415.SZ",
+      "target_weight": 0.040921,
+      "reason": "model"
+    },
+    {
+      "symbol": "000988.SZ",
+      "target_weight": 0.018124,
+      "reason": "model"
+    },
+    {
+      "symbol": "000338.SZ",
+      "target_weight": 0.014925,
+      "reason": "model"
+    },
+    {
+      "symbol": "000792.SZ",
+      "target_weight": 0.014453,
+      "reason": "model"
+    },
+    {
+      "symbol": "001391.SZ",
+      "target_weight": 0.012674,
+      "reason": "model"
+    },
+    {
+      "symbol": "002241.SZ",
+      "target_weight": 0.011413,
+      "reason": "model"
+    },
+    {
+      "symbol": "002236.SZ",
+      "target_weight": 0.009958,
+      "reason": "model"
+    },
+    {
+      "symbol": "002460.SZ",
+      "target_weight": 0.009292,
+      "reason": "model"
+    },
+    {
+      "symbol": "002050.SZ",
+      "target_weight": 0.008717,
+      "reason": "model"
+    },
+    {
+      "symbol": "002049.SZ",
+      "target_weight": 0.008702,
+      "reason": "model"
+    },
+    {
+      "symbol": "000063.SZ",
+      "target_weight": 0.00864,
+      "reason": "model"
+    },
+    {
+      "symbol": "002311.SZ",
+      "target_weight": 0.007199,
+      "reason": "model"
+    },
+    {
+      "symbol": "000596.SZ",
+      "target_weight": 0.006485,
+      "reason": "model"
+    },
+    {
+      "symbol": "000807.SZ",
+      "target_weight": 0.005553,
+      "reason": "model"
+    },
+    {
+      "symbol": "000725.SZ",
+      "target_weight": 0.003706,
+      "reason": "model"
+    },
+    {
+      "symbol": "002422.SZ",
+      "target_weight": 0.003638,
+      "reason": "model"
+    },
+    {
+      "symbol": "002179.SZ",
+      "target_weight": 0.002756,
+      "reason": "model"
+    },
+    {
+      "symbol": "000100.SZ",
+      "target_weight": 0.002612,
+      "reason": "model"
+    },
+    {
+      "symbol": "000858.SZ",
+      "target_weight": 0.002136,
+      "reason": "model"
+    },
+    {
+      "symbol": "002027.SZ",
+      "target_weight": 0.001949,
+      "reason": "model"
+    },
+    {
+      "symbol": "000568.SZ",
+      "target_weight": 0.001181,
+      "reason": "model"
+    },
+    {
+      "symbol": "000895.SZ",
+      "target_weight": 0.001155,
+      "reason": "model"
+    }
+  ]
+}

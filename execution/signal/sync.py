@@ -1,4 +1,4 @@
-"""跨端信号同步 —— 执行端轮询共享目录，校验 checksum 后加载。"""
+"""本机信号加载 —— 执行端轮询本地目录，校验 checksum 后加载（全本地部署）。"""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from shared.schema.signal import SignalEnvelope
 
 
 class SignalSync:
-    """从共享目录加载目标持仓信号。"""
+    """从本地目录加载目标持仓信号（研究端与执行端同机）。"""
 
     def __init__(self, inbox: Path, poll_interval_seconds: int = 5) -> None:
         self.inbox = inbox

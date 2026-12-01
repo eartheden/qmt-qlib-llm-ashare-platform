@@ -1,0 +1,129 @@
+{
+  "cash": 544113.38,
+  "market_value": 455483.0,
+  "total_asset": 999596.38,
+  "positions": [
+    {
+      "symbol": "000063.SZ",
+      "volume": 300,
+      "cost_price": 25.6728,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "000100.SZ",
+      "volume": 500,
+      "cost_price": 4.9625,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "000338.SZ",
+      "volume": 800,
+      "cost_price": 18.2691,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "000725.SZ",
+      "volume": 800,
+      "cost_price": 4.5023,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "000768.SZ",
+      "volume": 3900,
+      "cost_price": 18.6993,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "000792.SZ",
+      "volume": 600,
+      "cost_price": 21.5608,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "000807.SZ",
+      "volume": 200,
+      "cost_price": 20.3602,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "000988.SZ",
+      "volume": 300,
+      "cost_price": 58.6793,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "001391.SZ",
+      "volume": 3400,
+      "cost_price": 3.7018,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "002027.SZ",
+      "volume": 300,
+      "cost_price": 5.2326,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "002049.SZ",
+      "volume": 100,
+      "cost_price": 45.5828,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "002050.SZ",
+      "volume": 200,
+      "cost_price": 31.0155,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "002074.SZ",
+      "volume": 2700,
+      "cost_price": 20.3102,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "002236.SZ",
+      "volume": 700,
+      "cost_price": 13.4767,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "002241.SZ",
+      "volume": 500,
+      "cost_price": 21.6208,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "002311.SZ",
+      "volume": 100,
+      "cost_price": 48.6843,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "002353.SZ",
+      "volume": 600,
+      "cost_price": 64.9224,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "002415.SZ",
+      "volume": 1200,
+      "cost_price": 33.2066,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "002460.SZ",
+      "volume": 200,
+      "cost_price": 31.4657,
+      "buy_date": "20261126"
+    },
+    {
+      "symbol": "002463.SZ",
+      "volume": 1600,
+      "cost_price": 81.1305,
+      "buy_date": "20261126"
+    }
+  ],
+  "n_orders": 20,
+  "n_fills": 20
+}

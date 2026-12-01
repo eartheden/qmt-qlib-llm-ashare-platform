@@ -1,8 +1,8 @@
 # MiniQMT + Qlib + LLM AI A股量化交易平台
 
-> 六阶段全流程交付 · 全免费数据源 · Python 3.11 · 2026-11-30
+> 六阶段全流程交付 · 全免费数据源 · **全本地部署** · Python 3.11 · 2026-12-01
 
-这是一条从**数据 → 因子 → 模型 → 回测 → 仿真 → 实盘运维**的完整流水线。所有代码、配置、数据口径、回测报告均已落盘，可直接运行复现。
+这是一条从**数据 → 因子 → 模型 → 回测 → 仿真模拟 → 运维**的完整流水线。研究端、信号目录、执行端全部在同一台机器闭环，**无需券商账号、无需网盘、无需远端服务、无需 LLM Key**。所有代码、配置、数据口径、回测报告均已落盘，可直接运行复现。
 
 ---
 
@@ -21,9 +21,15 @@ cd 项目根目录
 # 3. 阶段三+四：建模 + 回测 + 报告（约 30 秒）
 .venv311/bin/python -m research.run_stage3_4 --data data/processed --out reports
 
-# 4. 全量回归测试（20 项不变量）
+# 4. 本地一键执行闭环：预检→信号→本机撮合→对账→报告（无需券商/网络）
+.venv311/bin/python -m scripts.local_run                 # 首次运行
+.venv311/bin/python -m scripts.local_run --reset-state   # 清空模拟账户重跑
+
+# 5. 全量回归测试
 .venv311/bin/python -m pytest -q tests/
 ```
+
+**本地运行输出**：`reports/local_execution_report.txt`（对账 + 账户快照）、`data/local_state/paper_orders.jsonl` / `paper_fills.jsonl`（本机账本，重启自动回填幂等，绝不重复下单）。
 
 ---
 
@@ -35,7 +41,7 @@ cd 项目根目录
 | 二 数据基建 | ✅ | 免费源采集器、PIT 对齐、质量校验、数据字典、真实数据落盘 | `data/pipeline.py`、`data/collectors/`、`data/DATA_DICTIONARY.md` |
 | 三 AI 建模 | ✅ | Alpha158 风格 15 因子、LightGBM、Walk-Forward 33 窗口滚动训练 | `research/factors/`、`research/models/trainer.py` |
 | 四 高保真回测 | ✅ | A股 T+1/涨跌停/交易成本回测、基准超额报告 | `research/backtest/engine.py`、`reports/` |
-| 五 仿真联调 | ✅ | Rebalancer、成交回报回调、一致性校验、三层调度闭环 | `execution/` |
+| 五 仿真联调 | ✅ | Rebalancer、本机撮合器、成交回报、一致性校验、三层调度闭环 | `execution/`、`scripts/local_run.py` |
 | 六 灰度运维 | ✅ | 灰度三步走、滚动重训、变更闭环、风险红线 | `OPERATIONS.md`、`llm/attribution.py` |
 
 ---
@@ -82,17 +88,23 @@ cd 项目根目录
 - **幂等防重**：`order_remark = strategy_date_symbol_seq`，断线重连先查当日委托再补单
 - **可观测性**：下单/撤单/风控拦截/LLM 异常全部 Loguru 留痕并告警
 - **EARS 风控**：T+1 硬约束、涨停/利空拒买、回撤熔断、ST/停牌/流动性过滤、LLM 择时降仓
-- **前视偏差防控**：信号滞后一期执行，昨日持仓吃今日收益（20 项回归测试固化）
+- **前视偏差防控**：信号滞后一期执行，昨日持仓吃今日收益（35 项回归测试固化）
 
 ---
 
-## 六、上线前待办（需人工确认）
+## 六、部署与边界（全本地）
 
-1. **MiniQMT 极简模式 + 仿真账号**：向券商客户经理申请，账号填 `.env` 的 `QMT_ACCOUNT_ID`
-2. **仿真连续运行 1~3 个月**：验证断线重连、异常撤单、风控熔断演练
+**当前即全本地闭环**：研究端 + 信号目录 + 执行端在同一台机器，`PaperBroker` 本机模拟撮合（同券商执行器接口，A股费用/T+1/涨跌停/幂等全部生效）。零网盘、零远端服务、零券商账号即可跑完整条链路。
+
+**本地与真实交易的分界**（如需切换到实盘，均为可选、需人工确认）：
+
+1. **真实通道**：需 Windows + 券商 QMT 客户端 SDK，申请极简模式与仿真账号，填 `.env` 的 `QMT_ACCOUNT_ID` / `QMT_DATA_DIR`，再用 `--strict-live` 预检
+2. **仿真验证**：真实通道跑 1~3 个月，演练断线重连、异常撤单、风控熔断
 3. **扩大标的池**：从 60 只样本扩到全A股（改 `--universe all_a --limit 0`，耗时相应增加）
 4. **实盘切换 / 风控阈值放宽**：必须人工二次确认
 5. **程序化交易合规**：100 万以内暂不强制报备，但需遵守撤单率、报单频率等异常交易监控
+
+> ⚠️ `PaperBroker` 是模拟撮合（参考价±滑点），不是真实盘口成交；本地报告只验证链路与口径，**不代表实盘结果**。回测结果不代表未来收益，严禁据此承诺稳赚。
 
 > ⚠️ 本项目为量化投研工具，回测结果不代表未来收益，严禁据此承诺稳赚。所有实盘操作前请完成人工复核与合规确认。
 
@@ -127,4 +139,30 @@ cd 项目根目录
 .venv311/bin/python -m scripts.preflight --strict-live # 实盘模式（缺一即拒绝启动）
 ```
 
-回归测试增至 **26 项**（新增 WAL 恢复、notifier 格式、预检、ensemble 筛选 4 类不变量）。
+回归测试增至 **35 项**（新增 WAL 恢复、notifier 格式、预检、ensemble 筛选，以及本地撮合的幂等/资金/T+1/涨跌停/重启对账/负分过滤 9 类不变量）。
+
+---
+
+## 八、全本地部署说明
+
+**一条命令跑完整链路**（研究端、信号、执行端全在本机）：
+
+```bash
+.venv311/bin/python -m scripts.local_run
+```
+
+执行内容：本地预检 → 读样本外预测 → 生成带 checksum 的本地信号 → 校验加载 → Rebalancer 生成指令 → `PaperBroker` 本机撮合（佣金/印花税/滑点/T+1/涨跌停）→ 理论 vs 实际对账 → 落盘报告。
+
+**关键文件**：
+
+| 文件 | 作用 |
+|------|------|
+| `scripts/local_run.py` | 本地一键主控 |
+| `execution/trading/paper_broker.py` | 本机撮合器（与券商执行器同接口） |
+| `data/local_state/paper_orders.jsonl` | 本机订单账本（重启回填幂等） |
+| `data/local_state/paper_fills.jsonl` | 本机成交流水 |
+| `reports/local_execution_report.txt` | 对账与账户快照 |
+
+**实测验证**：2026-11-26 交易日生成 26 只目标标的、20 笔买单全部成交、0 笔未成交、偏差 5 bps；重启重跑后现金/持仓分文不差，无重复下单。
+
+**零依赖清单**：免费行情源（无需 Token）、LLM 无 Key 自动降级、告警无 Webhook 仅写本地日志、执行端本机撮合（无需券商账号）。真正零外部服务。

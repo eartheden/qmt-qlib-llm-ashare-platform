@@ -16,3 +16,7 @@ data/processed/
 
 # WorkBuddy 本地记忆（非交付物）
 .workbuddy/
+
+# 本地模拟账户账本（运行产物）
+data/local_state/
+*.jsonl
