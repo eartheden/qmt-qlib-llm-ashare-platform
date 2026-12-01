@@ -1,0 +1,10 @@
+# 全局资金与交易摩擦参数 —— 100万以内试跑规模
+total_capital: 1000000.0
+max_position_pct: 0.95
+single_stock_max_pct: 0.05
+min_commission: 5.0
+commission_rate: 0.0003
+stamp_duty_rate: 0.0005
+slippage_bps: 5.0
+max_volume_participation: 0.01
+algo_report_required: false

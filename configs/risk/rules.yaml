@@ -1,0 +1,18 @@
+# EARS 实盘风控规则
+# U - Ubiquitous: T+1 强制（不可关闭）
+enforce_t_plus_1: true
+
+# E - Event-driven: 涨停封板未开 / 重大利空公告拒绝买入
+block_limit_up_buy: true
+block_major_negative_news: true
+
+# U - Unwanted: 熔断
+daily_drawdown_circuit_breaker: 0.03
+max_consecutive_order_failures: 3
+
+# S - State-driven: ST/停牌/流动性不足排除
+liquidity_min_avg_turnover: 20000000.0
+
+# O - Optional: LLM 大盘择时（MVP 先关闭，仿真稳定后开启）
+llm_macro_timing_enabled: false
+max_gross_exposure_on_high_risk: 0.5

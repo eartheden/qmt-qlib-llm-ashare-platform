@@ -1,0 +1,33 @@
+# 多策略资金分配与冲突仲裁
+# 日频/周频各占 50%，重叠标的取交集（仅在两策略都看好的标的上建仓）
+strategies:
+  - name: daily_topk
+    frequency: daily
+    enabled: true
+    benchmark: SH000300
+    capital_weight: 0.5
+    topk: 50
+    dropout: 5
+    hold_threshold: 3
+    lookback_window: 20
+    label_expr: "Ref($close, -2) / Ref($close, -1) - 1"
+    model: lightgbm
+    llm_filter_enabled: true
+    llm_negative_score_threshold: -0.6
+
+  - name: weekly_topk
+    frequency: weekly
+    enabled: true
+    benchmark: SH000905
+    capital_weight: 0.5
+    topk: 30
+    dropout: 3
+    hold_threshold: 2
+    lookback_window: 60
+    label_expr: "Ref($close, -6) / Ref($close, -1) - 1"
+    model: lightgbm
+    llm_filter_enabled: true
+    llm_negative_score_threshold: -0.6
+
+overlap_policy: intersection
+priority_order: []

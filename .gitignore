@@ -1,0 +1,18 @@
+.env
+.qlib/
+logs/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+data/raw/
+data/processed/
+*.parquet
+*.bin
+.DS_Store
+
+# WorkBuddy 本地记忆（非交付物）
+.workbuddy/

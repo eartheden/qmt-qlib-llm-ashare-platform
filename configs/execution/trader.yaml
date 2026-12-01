@@ -1,0 +1,8 @@
+# MiniQMT 执行端配置（Windows 宿主机）
+# 账号ID/密钥不落本文件，由 .env 的 QMT_ACCOUNT_ID 注入
+account_id_from_env: QMT_ACCOUNT_ID
+signal_dir_from_env: SIGNAL_DIR
+poll_interval_seconds: 5
+order_timeout_seconds: 30
+check_orders_before_reconnect: true   # 断线重连先查当日委托，防重复下单
+webhook_from_env: WEBHOOK_URL

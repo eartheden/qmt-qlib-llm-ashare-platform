@@ -1,0 +1,8 @@
+# 全A股标的池配置
+# 防幸存者偏差：数据层必须保留退市股票，仅调仓池过滤
+name: all_a
+include_delisted: true
+exclude_st: true
+exclude_suspended: true
+exclude_limit_up_down: true
+min_avg_turnover_20d: 20000000.0
