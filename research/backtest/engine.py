@@ -107,7 +107,16 @@ class TopkDropoutBacktest:
                 continue
             # day_pred 是多索引 Series(date,symbol)，排序后取 symbol 层
             ranked = day_pred.sort_values(ascending=False).index.get_level_values("symbol").tolist()
-            target = set(ranked[: self.topk])
+            rank_map = {s: i for i, s in enumerate(ranked)}
+
+            # TopkDropout 缓冲：持仓只要还在 topk+n_drop 内就继续持有，
+            # 避免每日把整个组合换一遍，显著降低换手与交易成本。
+            keep = {s for s in holdings if rank_map.get(s, 10**9) < self.topk + self.n_drop}
+            if len(keep) > self.topk:
+                keep = set(sorted(keep, key=lambda s: rank_map[s])[: self.topk])
+            need = self.topk - len(keep)
+            fill = set([s for s in ranked if s not in keep][:need]) if need > 0 else set()
+            target = keep | fill
 
             sellable = holdings - bought_today  # T+1：昨日买入今日不可卖
             to_sell = sellable - target

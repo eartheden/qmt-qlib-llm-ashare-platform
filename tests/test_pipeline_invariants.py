@@ -15,6 +15,7 @@ from data.collectors.ths_financial_collector import FinancialDataError, THSFinan
 from execution.trading.rebalancer import Position, Rebalancer
 from research.backtest.engine import TopkDropoutBacktest, annualized_return
 from research.factors.feature_engineering import FeatureEngineer
+from research.models.trainer import WalkForwardTrainer
 from shared.schema.signal import make_order_remark, parse_order_remark
 
 
@@ -62,6 +63,40 @@ def test_backtest_signal_lagged_one_day() -> None:
     # 关键：持仓必须真正建立，收益不能全是 0（曾因多索引取错层导致换手恒为 0）
     assert result.turnover > 0
     assert (result.daily_returns.abs() > 1e-9).any()
+
+
+def test_dropout_buffer_reduces_turnover() -> None:
+    """TopkDropout 缓冲应显著降低换手，而不是排名一变就换仓。"""
+    dates = pd.date_range("2024-01-01", periods=12, freq="B")
+    symbols = ["000001.SZ", "600519.SH", "000002.SZ"]
+    idx = pd.MultiIndex.from_product([dates, symbols], names=["date", "symbol"])
+    rows = []
+    for d in dates:
+        # 后 7 天把 000002 换到第二位；有缓冲时不应立刻换掉 600519
+        scores = (1.0, 0.5, 0.0) if d < dates[5] else (1.0, 0.0, 0.5)
+        for s, v in zip(symbols, scores):
+            rows.append(v)
+    preds = pd.DataFrame({"pred": rows}, index=idx)
+
+    raw = _mini_price()
+    extra = raw[raw["symbol"] == "000001.SZ"].copy()
+    extra["symbol"] = "000002.SZ"
+    raw = pd.concat([raw, extra], ignore_index=True)
+    raw = raw[raw["date"].isin(dates)].copy()
+    raw["pct_chg"] = 0.0
+    no_buffer = TopkDropoutBacktest(topk=2, n_drop=0, capital=100_000).run(preds, raw)
+    buffered = TopkDropoutBacktest(topk=2, n_drop=1, capital=100_000).run(preds, raw)
+    assert buffered.turnover < no_buffer.turnover
+
+
+def test_rank_label_training_supported() -> None:
+    """截面 rank 标签必须能完成 Walk-Forward 且产出样本外预测。"""
+    features = FeatureEngineer(windows=(5, 10), enhanced=False).build(_mini_price())
+    result = WalkForwardTrainer(
+        train_window=10, test_window=5, label_mode="rank"
+    ).fit_predict(features)
+    assert not result.predictions.empty
+    assert result.n_windows >= 1
 
 
 def test_pit_uses_announcement_not_report_period() -> None:

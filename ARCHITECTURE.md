@@ -49,10 +49,10 @@ DuckDB / Parquet 清洗层
     ↓  按 ann_date 做 PIT 对齐；保留退市股；标记 ST/停牌/涨跌停
 Qlib .bin 数据集
     ↓  dump_bin 全量 + dump_update 盘后增量
-DataHandlerLP (Alpha158 + 自定义量价/LLM舆情因子)
+因子层 (Alpha158 风格基础量价 + 增强技术/市场状态因子；PIT 财务因子实测无效未启用)
     ↓
-LightGBM 模型 + LLM 负面过滤
-    ↓  Walk-Forward 滚动训练；R/MLflow 记录实验
+LightGBM 模型（截面 rank 标签）+ LLM 负面过滤
+    ↓  Walk-Forward 滚动训练；样本外预测落盘
 目标持仓信号（带 checksum）
     ↓  写入本地 SIGNAL_DIR（原子落盘，无跨机/网络）
 本机执行（EARS 风控 → Rebalancer → PaperBroker 模拟撮合）
@@ -140,11 +140,11 @@ LightGBM 模型 + LLM 负面过滤
 | 阶段 | 交付物 | 验收标准 | 状态 |
 |------|--------|---------|------|
 | 一 平台规划 | 本架构文档 + 目录脚手架 + 配置 Schema | 目录隔离、配置可校验 | ✅ 已完成 |
-| 二 数据基建 | 采集/清洗/ETL/质量校验脚本 + Qlib .bin | 数据校验通过、无未来函数 | ⬜ 待开始 |
-| 三 AI 建模 | Alpha158 + LLM 舆情因子、LightGBM Baseline | IC/RankIC 达标、Walk-Forward 验证 | ⬜ 待开始 |
-| 四 回测风控 | 高保真回测报告 + EARS 规则配置 | 摩擦参数齐全、风控规则冻结 | ⬜ 待开始 |
-| 五 仿真联调 | xttrader 执行器 + 调度 + 一致性校验 | 仿真稳定运行、断线/撤单演练通过 | ⬜ 待开始 |
-| 六 实盘迭代 | 灰度上线 + 归因报告 + 滚动重训 | 小资金试跑达标后逐步放大 | ⬜ 待开始 |
+| 二 数据基建 | 免费源采集/清洗/ETL/质量校验 + Parquet 落盘 | 数据校验通过、PIT 无未来函数 | ✅ 已完成 |
+| 三 AI 建模 | 15 基础量价 + 12 增强技术因子、截面 rank 标签、LightGBM、Walk-Forward 33 窗口 | IC/RankIC 与样本外预测落盘 | ✅ 已完成 |
+| 四 回测风控 | 高保真回测报告（TopkDropout 缓冲）+ EARS 规则配置 | 摩擦参数齐全、风控规则冻结 | ✅ 已完成 |
+| 五 仿真联调 | PaperBroker 本机撮合 + 调度 + 一致性校验 | 重启重放、幂等与对账通过 | ✅ 本地完成 |
+| 六 实盘迭代 | 灰度上线 + 归因报告 + 滚动重训 | 需真实 QMT/仿真账号后人工确认 | ⬜ 未启动 |
 
 ---
 

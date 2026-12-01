@@ -41,18 +41,20 @@ def run(data_dir: Path, out_dir: Path, train_window: int, test_window: int) -> N
     price = pd.read_parquet(data_dir / "price_hfq.parquet")
     logger.info(f"载入行情 {len(price)} 条，{price['symbol'].nunique()} 只股票")
 
-    # 1. 因子工程
-    engineer = FeatureEngineer()
+    # 1. 因子工程（基础量价 + 增强技术因子 + 市场状态）
+    engineer = FeatureEngineer(enhanced=True)
     features = engineer.build(price)
     logger.info(f"因子工程完成：{features.shape[1]-1} 个因子，{len(features)} 条样本")
 
-    # 2. Walk-Forward 训练
-    trainer = WalkForwardTrainer(train_window=train_window, test_window=test_window)
+    # 2. Walk-Forward 训练：截面 rank 标签，实测 RankIC 明显优于原始收益标签
+    trainer = WalkForwardTrainer(
+        train_window=train_window, test_window=test_window, label_mode="rank"
+    )
     result = trainer.fit_predict(features)
 
-    # 3. 回测（用原始价算涨跌停与成本）
+    # 3. 回测（用原始价算涨跌停与成本）；TopkDropout 缓冲 n_drop=5 降低换手损耗
     raw = pd.read_parquet(data_dir / "price_raw.parquet")
-    backtest = TopkDropoutBacktest()
+    backtest = TopkDropoutBacktest(topk=50, n_drop=5)
     bt_result = backtest.run(result.predictions, raw)
 
     # 4. 基准对比（沪深300，日频策略基准）
@@ -73,6 +75,10 @@ def run(data_dir: Path, out_dir: Path, train_window: int, test_window: int) -> N
         "ic": result.ic,
         "rank_ic": result.rank_ic,
         "n_windows": result.n_windows,
+        "n_features": features.shape[1] - 1,
+        "label_mode": "rank",
+        "topk": 50,
+        "n_drop": 5,
         "annualized_return": bt_result.annualized_return,
         "benchmark_annual_return": bm_annual,
         "excess_annual_return": bt_result.annualized_return - bm_annual,
@@ -81,7 +87,11 @@ def run(data_dir: Path, out_dir: Path, train_window: int, test_window: int) -> N
         "calmar": bt_result.calmar,
         "turnover": bt_result.turnover,
         "yearly_returns": bt_result.yearly_returns,
-        "data_note": "真实免费源数据；60只沪深300成分样本，2023-2026；IC偏弱属纯量价因子小样本实测结果，未做任何美化",
+        "data_note": (
+            "真实免费源数据；60只沪深300成分样本，2023-2026；"
+            "基础量价+增强技术因子、截面rank标签、TopkDropout缓冲(n_drop=5)；"
+            "PIT财务因子实测降低IC故未启用，结果未做任何美化"
+        ),
     }
     (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2, ensure_ascii=False), encoding="utf-8")
     result.predictions.to_frame("pred").to_parquet(out_dir / "predictions.parquet")

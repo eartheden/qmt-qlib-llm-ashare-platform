@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -23,8 +26,13 @@ def test_health_is_local_only(client: TestClient) -> None:
 def test_overview_returns_real_metrics(client: TestClient) -> None:
     d = client.get("/api/overview").json()
     m = d["metrics"]
-    assert m["n_windows"] == 33
-    assert abs(m["annualized_return"] - 0.0633656) < 1e-4
+    # 与落盘报告实时比对，避免改进策略后测试因硬编码旧指标而失效
+    expected = json.loads(
+        (Path(__file__).resolve().parents[1] / "reports/metrics.json").read_text(encoding="utf-8")
+    )
+    assert m["n_windows"] == expected["n_windows"]
+    assert abs(m["annualized_return"] - expected["annualized_return"]) < 1e-9
+    assert abs(m["rank_ic"] - expected["rank_ic"]) < 1e-9
     assert len(d["equity"]["dates"]) > 100
     assert d["account"]["n_positions"] == 20
     assert d["system"]["mode"] == "本地模拟（PaperBroker）"
