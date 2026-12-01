@@ -2,138 +2,128 @@
   "strategy_name": "allocation",
   "frequency": "weekly",
   "trade_date": "20261126",
-  "generated_at": "2026-12-01T19:35:59.601474",
+  "generated_at": "2026-12-02T02:07:53.843434",
   "version": "1.0",
-  "checksum": "b11ac88757d4254778f9b0cdb75b44824a225eb2f4e763838af59696fa7ccb1a",
+  "checksum": "c0341aacacb50ebdc9627e65d3feb7e2d14b5482a7bf8f53b7bb8092ad6071f3",
   "payload": [
     {
       "symbol": "002463.SZ",
-      "target_weight": 0.133131,
-      "reason": "model"
-    },
-    {
-      "symbol": "000768.SZ",
-      "target_weight": 0.07381,
-      "reason": "model"
-    },
-    {
-      "symbol": "002074.SZ",
-      "target_weight": 0.055661,
-      "reason": "model"
-    },
-    {
-      "symbol": "002353.SZ",
-      "target_weight": 0.04121,
-      "reason": "model"
-    },
-    {
-      "symbol": "002415.SZ",
-      "target_weight": 0.040921,
-      "reason": "model"
-    },
-    {
-      "symbol": "000988.SZ",
-      "target_weight": 0.018124,
-      "reason": "model"
-    },
-    {
-      "symbol": "000338.SZ",
-      "target_weight": 0.014925,
-      "reason": "model"
-    },
-    {
-      "symbol": "000792.SZ",
-      "target_weight": 0.014453,
+      "target_weight": 0.05,
       "reason": "model"
     },
     {
       "symbol": "001391.SZ",
-      "target_weight": 0.012674,
-      "reason": "model"
-    },
-    {
-      "symbol": "002241.SZ",
-      "target_weight": 0.011413,
-      "reason": "model"
-    },
-    {
-      "symbol": "002236.SZ",
-      "target_weight": 0.009958,
-      "reason": "model"
-    },
-    {
-      "symbol": "002460.SZ",
-      "target_weight": 0.009292,
+      "target_weight": 0.04434,
       "reason": "model"
     },
     {
       "symbol": "002050.SZ",
-      "target_weight": 0.008717,
+      "target_weight": 0.040337,
       "reason": "model"
     },
     {
-      "symbol": "002049.SZ",
-      "target_weight": 0.008702,
+      "symbol": "002353.SZ",
+      "target_weight": 0.03748,
       "reason": "model"
     },
     {
-      "symbol": "000063.SZ",
-      "target_weight": 0.00864,
+      "symbol": "002384.SZ",
+      "target_weight": 0.037064,
       "reason": "model"
     },
     {
-      "symbol": "002311.SZ",
-      "target_weight": 0.007199,
-      "reason": "model"
-    },
-    {
-      "symbol": "000596.SZ",
-      "target_weight": 0.006485,
+      "symbol": "002241.SZ",
+      "target_weight": 0.036366,
       "reason": "model"
     },
     {
       "symbol": "000807.SZ",
-      "target_weight": 0.005553,
+      "target_weight": 0.031578,
       "reason": "model"
     },
     {
-      "symbol": "000725.SZ",
-      "target_weight": 0.003706,
+      "symbol": "002142.SZ",
+      "target_weight": 0.030891,
       "reason": "model"
     },
     {
-      "symbol": "002422.SZ",
-      "target_weight": 0.003638,
+      "symbol": "000002.SZ",
+      "target_weight": 0.024225,
       "reason": "model"
     },
     {
-      "symbol": "002179.SZ",
-      "target_weight": 0.002756,
+      "symbol": "000301.SZ",
+      "target_weight": 0.023065,
       "reason": "model"
     },
     {
-      "symbol": "000100.SZ",
-      "target_weight": 0.002612,
+      "symbol": "002230.SZ",
+      "target_weight": 0.017375,
       "reason": "model"
     },
     {
-      "symbol": "000858.SZ",
-      "target_weight": 0.002136,
+      "symbol": "000988.SZ",
+      "target_weight": 0.015795,
       "reason": "model"
     },
     {
-      "symbol": "002027.SZ",
-      "target_weight": 0.001949,
+      "symbol": "002294.SZ",
+      "target_weight": 0.01483,
+      "reason": "model"
+    },
+    {
+      "symbol": "000425.SZ",
+      "target_weight": 0.014475,
+      "reason": "model"
+    },
+    {
+      "symbol": "000617.SZ",
+      "target_weight": 0.012661,
+      "reason": "model"
+    },
+    {
+      "symbol": "001965.SZ",
+      "target_weight": 0.012386,
+      "reason": "model"
+    },
+    {
+      "symbol": "000063.SZ",
+      "target_weight": 0.011001,
       "reason": "model"
     },
     {
       "symbol": "000568.SZ",
-      "target_weight": 0.001181,
+      "target_weight": 0.008918,
       "reason": "model"
     },
     {
-      "symbol": "000895.SZ",
-      "target_weight": 0.001155,
+      "symbol": "000338.SZ",
+      "target_weight": 0.008006,
+      "reason": "model"
+    },
+    {
+      "symbol": "000596.SZ",
+      "target_weight": 0.007761,
+      "reason": "model"
+    },
+    {
+      "symbol": "002415.SZ",
+      "target_weight": 0.007085,
+      "reason": "model"
+    },
+    {
+      "symbol": "002049.SZ",
+      "target_weight": 0.00519,
+      "reason": "model"
+    },
+    {
+      "symbol": "002179.SZ",
+      "target_weight": 0.004706,
+      "reason": "model"
+    },
+    {
+      "symbol": "002371.SZ",
+      "target_weight": 0.004463,
       "reason": "model"
     }
   ]

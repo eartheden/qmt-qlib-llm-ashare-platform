@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from loguru import logger
@@ -24,6 +25,7 @@ from execution.trading.trader import (
     OrderRequest,
     TraderConfig,
 )
+from execution.trading.wal import WALAction, WALRecord, WALStatus, WALStore
 from shared.logger import log_order, log_risk_block
 
 
@@ -70,6 +72,7 @@ class PaperBroker:
         self.state_dir = state_dir
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self.guard = IdempotencyGuard()
+        self.wal = WALStore(state_dir / "wal")
         self._connected = False
         self.market = MarketSnapshot()
         self.cash = self.paper.capital
@@ -93,6 +96,29 @@ class PaperBroker:
             f"现金 {self.cash:.2f}，持仓 {len(self.positions)} 只"
         )
 
+    def recover_wal(self, trade_date: str):
+        """重启后按 WAL 对账：已成交流水号标记 filled，其余撤销。
+
+        借鉴 lite-qmt-executor：先写 WAL 再撮合，崩溃恢复时只认成交流水，
+        未确认成交的委托一律撤销，杜绝重买/超买。
+        """
+        filled_remarks = {str(f.get("remark", "")) for f in self._fills}
+
+        def cancel_fn(remark: str) -> bool:
+            for order in self._orders:
+                if str(order.get("remark", "")) == remark and order.get("status") not in (
+                    "filled", "cancelled"
+                ):
+                    order["status"] = "cancelled"
+                    self._write_jsonl(self._orders_path(), self._orders)
+                    return True
+            return False
+
+        return self.wal.recover(
+            trade_date, cancel_fn,
+            lambda remarks: filled_remarks.intersection(remarks),
+        )
+
     def update_market(self, snapshot: MarketSnapshot) -> None:
         """注入当日行情快照（价格/涨跌停/停牌/ST）。"""
         self.market = snapshot
@@ -105,16 +131,35 @@ class PaperBroker:
             log_order("duplicate_skipped", remark=request.remark, symbol=request.symbol)
             return None
 
+        action = WALAction.BUY if request.side.value == "buy" else WALAction.SELL
+        # 先写 WAL（fsync），再动账本与现金
+        self.wal.append(self._wal_record(request, action, WALStatus.PENDING))
+
         reason = self._validate(request)
         if reason is not None:
             log_risk_block(reason, symbol=request.symbol, volume=request.quantity)
             order_id = self._record_order(request, status="rejected", reason=reason)
+            self.wal.append(self._wal_record(request, action, WALStatus.REJECTED))
             return order_id  # 已落盘并被幂等守卫标记，杜绝当日重复尝试
 
         self.guard.mark_submitted(request)
         order_id = self._record_order(request, status="filled", reason="ok")
         self._execute_fill(request, order_id)
+        self.wal.append(self._wal_record(request, action, WALStatus.FILLED))
         return order_id
+
+    @staticmethod
+    def _wal_record(request: OrderRequest, action: WALAction, status: WALStatus) -> WALRecord:
+        return WALRecord(
+            ts=datetime.now().isoformat(timespec="seconds"),
+            trade_date=request.trade_date,
+            remark=request.remark,
+            symbol=request.symbol,
+            action=action,
+            quantity=request.quantity,
+            price=request.price,
+            status=status,
+        )
 
     def cancel_order(self, order_id: str) -> bool:
         """本地撤单：仅未成交单可撤，简化实现中已撮合单不可撤。"""
@@ -269,10 +314,11 @@ class PaperBroker:
         """成交记录转 DataFrame（供一致性校验）。"""
         import pandas as pd
 
+        cols = ["remark", "symbol", "side", "price", "volume"]
         if not self._fills:
-            return pd.DataFrame(columns=["symbol", "side", "price", "volume"])
+            return pd.DataFrame(columns=cols)
         df = pd.DataFrame(self._fills)
-        return df.rename(columns={"quantity": "volume"})[["symbol", "side", "price", "volume"]]
+        return df.rename(columns={"quantity": "volume"})[cols]
 
     def _query_today_order_remarks(self) -> list[str]:
         """从本地订单日志读取当日全部流水号（等价券商查当日委托）。"""

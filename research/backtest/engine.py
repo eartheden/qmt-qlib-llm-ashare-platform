@@ -47,6 +47,7 @@ class TopkDropoutBacktest:
         min_cost: float = 5.0,
         capital: float = 1_000_000.0,
         limit_up: float = 0.095,
+        max_volume_participation: float = 0.01,
     ) -> None:
         self.topk = topk
         self.n_drop = n_drop
@@ -55,6 +56,7 @@ class TopkDropoutBacktest:
         self.min_cost = min_cost
         self.capital = capital
         self.limit_up = limit_up
+        self.max_volume_participation = max_volume_participation
 
     def run(
         self,
@@ -77,11 +79,16 @@ class TopkDropoutBacktest:
         turnover_list: list[float] = []
 
         # key 用 Timestamp，与 predictions 索引的 date 类型一致，避免查不到导致全 0
-        price_map = {
-            (pd.Timestamp(r.date), r.symbol): (float(r.close), float(r.pct_chg))
-            for r in price_raw.itertuples()
-            if hasattr(r, "pct_chg") and not pd.isna(r.pct_chg)
-        }
+        price_map: dict[tuple[pd.Timestamp, str], tuple[float, float]] = {}
+        volume_map: dict[tuple[pd.Timestamp, str], float] = {}
+        for r in price_raw.itertuples():
+            key = (pd.Timestamp(r.date), r.symbol)
+            pct = getattr(r, "pct_chg", None)
+            if pct is not None and not pd.isna(pct):
+                price_map[key] = (float(r.close), float(pct))
+            volume = getattr(r, "volume", None)
+            if volume is not None and not pd.isna(volume):
+                volume_map[key] = float(volume)
 
         # 严格时序（杜绝前视）：
         #   T-1 日收盘生成信号 -> T 日收盘按信号调仓 -> 调仓后的持仓吃 T+1 日收益。
@@ -133,6 +140,17 @@ class TopkDropoutBacktest:
             }
 
             per_stock = self.capital / self.topk
+            # 成交量参与率限制（Qlib Exchange 同口径）：单票委托金额不得超过
+            # 当日成交额的 participation。缺成交量数据的行不限制，避免误杀。
+            if self.max_volume_participation > 0:
+                liquid_buys = set()
+                for s in to_buy:
+                    day_value = volume_map.get((date, s), 0.0) * price_map[(date, s)][0]
+                    if day_value > 0 and per_stock > day_value * self.max_volume_participation:
+                        continue
+                    liquid_buys.add(s)
+                to_buy = liquid_buys
+
             trade_value = (len(to_sell) + len(to_buy)) * per_stock
             cost = max(trade_value * self.commission, self.min_cost * (len(to_sell) + len(to_buy)))
             cost += len(to_sell) * per_stock * self.stamp_duty

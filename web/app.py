@@ -75,11 +75,20 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
 
 def _equity_series() -> dict[str, Any]:
     """净值曲线 + 回撤序列（策略与基准对齐到共同交易日）。"""
-    if not (REPORTS / "daily_returns.parquet").exists():
-        return {"dates": [], "strategy": [], "benchmark": [], "drawdown": []}
-    dr = pd.read_parquet(REPORTS / "daily_returns.parquet")["return"].astype(float)
-    bm = pd.read_parquet(REPORTS / "benchmark_returns.parquet")["benchmark"].astype(float)
-    aligned = pd.concat([dr, bm.reindex(dr.index)], axis=1).dropna()
+    empty = {"dates": [], "strategy": [], "benchmark": [], "drawdown": []}
+    dr_path = REPORTS / "daily_returns.parquet"
+    bm_path = REPORTS / "benchmark_returns.parquet"
+    if not dr_path.exists():
+        return empty
+    dr = pd.read_parquet(dr_path)["return"].astype(float)
+    if not bm_path.exists():
+        # 基准缺失时退化为纯策略曲线（基准恒为 1），不再 500
+        aligned = pd.DataFrame({"return": dr, "benchmark": 0.0})
+    else:
+        bm = pd.read_parquet(bm_path)["benchmark"].astype(float)
+        aligned = pd.concat([dr, bm.reindex(dr.index)], axis=1).dropna()
+    if aligned.empty:
+        return empty
 
     strat_eq = (1 + aligned["return"]).cumprod()
     bm_eq = (1 + aligned["benchmark"]).cumprod()
@@ -206,8 +215,8 @@ def ledger() -> JSONResponse:
 @app.get("/api/signals")
 def signals() -> JSONResponse:
     items: list[dict[str, Any]] = []
-    path = SIGNALS if SIGNALS.exists() else []
-    for f in sorted(path.glob("*.json")):
+    files = sorted(SIGNALS.glob("*.json")) if SIGNALS.exists() else []
+    for f in files:
         data = _read_json(f, {}) or {}
         items.append({
             "file": f.name,

@@ -10,9 +10,11 @@ import pandas as pd
 import pytest
 
 from execution.notification import Alert, AlertLevel, NoopNotifier, WebhookNotifier
+from execution.risk.ears import EARSRiskEngine, MarketState, RiskAction
 from execution.trading.wal import WALAction, WALRecord, WALStatus, WALStore
 from research.models.ensemble import evaluate_models, select_and_average
 from scripts.preflight import run_preflight
+from shared.schema.config import RiskRulesConfig
 from shared.schema.signal import make_order_remark
 
 
@@ -84,6 +86,28 @@ def test_preflight_never_blocks_research():
     required = [i for i in report.items if i.required]
     assert all(i.passed for i in required), [i.detail for i in required if not i.passed]
     assert isinstance(report.render(), str)
+
+
+def test_ears_verdict_construction_and_drawdown_direction():
+    """所有风控裁决必须能构造；上涨不得触发回撤熔断，下跌 3% 必须熔断。"""
+    engine = EARSRiskEngine(RiskRulesConfig())
+    state = MarketState(
+        symbol="000001.SZ", daily_pnl_pct=0.05, avg_turnover_20d=50_000_000
+    )
+    verdict = engine.check(state, "buy")
+    assert verdict.action == RiskAction.ALLOW
+
+    blocked = engine.check(MarketState(
+        symbol="000001.SZ", is_st=True, avg_turnover_20d=50_000_000
+    ), "buy")
+    assert blocked.action == RiskAction.BLOCK
+
+    engine2 = EARSRiskEngine(RiskRulesConfig())
+    down = engine2.check(MarketState(
+        symbol="000001.SZ", daily_pnl_pct=-0.031, avg_turnover_20d=50_000_000
+    ), "buy")
+    assert down.action == RiskAction.CIRCUIT_BREAK
+    assert engine2.check(state, "buy").action == RiskAction.CIRCUIT_BREAK
 
 
 def test_ensemble_filters_and_averages():

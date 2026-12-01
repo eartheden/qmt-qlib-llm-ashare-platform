@@ -133,7 +133,8 @@ cd 项目根目录
 
 | 项目 | Stars | 借鉴点 | 落地位置 |
 |------|-------|--------|---------|
-| `lotey/lite-qmt-executor` | 39 | WAL 日志 + 崩溃自愈（重启撤当日未成交单防重买）；Notifier 接口 | `execution/trading/wal.py`、`execution/notification.py` |
+| `microsoft/qlib` | 50.7k | TopkDropout 按 `n_drop` 换最差持仓；`risk_degree` 默认 0.95；Exchange 逐单成交量参与率 + 二次冲击成本；涨跌停按买卖方向分别判定 | `research/backtest/engine.py`、`research/factors/target_position.py` |
+| `lotey/lite-qmt-executor` | 39 | WAL 先写后下单 + 重启撤销未确认成交；陈旧信号超时作废；买卖引擎解耦；单实例锁 | `execution/trading/wal.py`、`execution/trading/paper_broker.py`、`execution/notification.py`、`scripts/local_run.py` |
 | `touhoufan2024/qlibAssistant` | 480 | 多模型按 IC/ICIR 筛选 + 简单平均集成；标签明确 T+1 收盘买/T+2 收盘卖 | `research/models/ensemble.py` |
 | `quant-king299/EasyXT` | 762 | 数据通道与交易通道解耦、多源自动降级、xtquant 用券商自带版本 | `ARCHITECTURE.md`、`.env.example` |
 | `MisakaMikoto128/china-astock-quant` | 9 | Broker 抽象（`PaperBroker`/`QMTBroker` 同接口）；完整 A 股费用（印花税/过户费/滑点） | `execution/trading/`、回测成本模型 |
@@ -144,10 +145,11 @@ cd 项目根目录
 
 **已落地的 4 个补强模块**：
 
-1. **WAL 灾备**（`execution/trading/wal.py`）：下单前先 fsync 落盘 JSONL，重启后 `recover()` 查券商成交状态——已成交标记 filled、未成交自动撤单，杜绝重复买入/超买；7 天自动清理旧日志。
+1. **WAL 灾备**（`execution/trading/wal.py` + `PaperBroker`）：下单前先 fsync 落盘 JSONL，撮合完成后再记 FILLED；重启后 `recover()` 只认成交流水号，未确认成交自动撤单，杜绝重复买入/超买；7 天自动清理旧日志。
 2. **分级告警**（`execution/notification.py`）：统一 `push()` 接口，企业微信/飞书/钉钉按 URL 自动识别 payload 格式，未配置 webhook 时 No-op 不阻断。
 3. **启动预检**（`scripts/preflight.py`）：校验 Python 3.10-3.12、核心依赖、xtquant 来源、QMT 数据目录、账号、目录可写；`--strict-live` 把实盘项提升为必需。
 4. **多模型 IC 筛选**（`research/models/ensemble.py`）：多组预测按 IC/ICIR 筛选后加权平均，无模型达标时诚实降级取 IC 最高者。
+5. **成交量约束与一键对账**（`research/backtest/engine.py`、`execution/trading/reconciliation.py`）：回测逐单限制成交额占当日成交额的比例；理论/实际按幂等流水号一对一匹配，防止误判滑点。
 
 运行预检：
 
@@ -156,7 +158,28 @@ cd 项目根目录
 .venv311/bin/python -m scripts.preflight --strict-live # 实盘模式（缺一即拒绝启动）
 ```
 
-回归测试增至 **45 项**（新增 WAL 恢复、notifier 格式、预检、ensemble 筛选，本地撮合的幂等/资金/T+1/涨跌停/重启对账/负分过滤 9 类不变量，TopkDropout 缓冲与 rank 标签不变量，以及 Web API 真实性与命令白名单 8 项校验）。
+回归测试增至 **53 项**（新增 WAL 恢复、notifier 格式、预检、ensemble 筛选，本地撮合的幂等/资金/T+1/涨跌停/重启对账/负分过滤 9 类不变量，TopkDropout 缓冲与 rank 标签不变量，Web API 真实性与命令白名单 8 项校验，以及两轮 review 新增的 8 项回归）。
+
+---
+
+## 八·五、两轮全系统 Review（2026-12-02）
+
+按「通读 → 复验 → GitHub 对标 → 修复 → 回归」做了两遍，发现并修正 8 类真实问题：
+
+| 问题 | 后果 | 修复 |
+|------|------|------|
+| EARS 所有 `RiskVerdict` 用位置参数构造 | 任何拦截分支都会抛 `TypeError`，风控形同虚设 | 全部改关键字构造并补测试 |
+| EARS 用 `abs(pnl)` 判断回撤 | 上涨 3% 也触发熔断 | 只判 `pnl <= -阈值` |
+| PIT 对齐用 `groupby.last()` 逐列取非空 | 新公告缺失字段沿用旧公告，财报口径被污染 | 改为取整条最新公告快照，缺失置 NaN |
+| 信号单票权重最高 13.31%，配置上限 5% 未生效 | 风控配置只是摆设 | water-filling 强制单票 ≤5%、总量 ≤95% |
+| 日频/周频同源且只执行一份 50% 仓位信号 | 周频轨是摆设、长期半仓 | 周频改近 5 日均值，按 `intersection` 合并成一份目标再执行 |
+| `_positions_from_broker` 用账本最后委托日期判断 T+1 | 隔日重跑可能误卖昨日买入 | 显式传入本次 `trade_date` |
+| 对账按 `(symbol, side)` 多对多匹配 | 一笔成交被多笔委托认领，误报 454 bps 滑点 | 按幂等流水号一对一匹配 |
+| Web 信号目录/基准文件缺失时 500 | 空环境控制台直接崩 | 降级为空列表 / 纯策略曲线 |
+
+另外补上：回测成交量参与率约束、PaperBroker 的 WAL 先写后撮合、`.env.example` 中 `PAPER_STATE_DIR` / `QMT_DATA_DIR` 的 Schema 声明、`--state-dir` 隔离复现参数，以及运行报告里的**信号陈旧提示**。
+
+**仍未解决/需如实知悉**：当前 60 只样本取自「当前沪深300成分」，存在成分股幸存者偏差，正式结论必须在全A股含退市股的数据上重跑；合并信号受 5% 单票上限与交集策略约束，本次仅 14 只、合计 70% 权重，不会强行满仓；样本日 2026-11-26 并非今日行情，网站会明确提示。
 
 ---
 
@@ -168,7 +191,7 @@ cd 项目根目录
 .venv311/bin/python -m scripts.local_run
 ```
 
-执行内容：本地预检 → 读样本外预测 → 生成带 checksum 的本地信号 → 校验加载 → Rebalancer 生成指令 → `PaperBroker` 本机撮合（佣金/印花税/滑点/T+1/涨跌停）→ 理论 vs 实际对账 → 落盘报告。
+执行内容：本地预检 → 读样本外预测 → 生成日频/周频两份带 checksum 的信号 → 交集仲裁 + 单票/总仓位上限 → WAL 先写 → Rebalancer 生成指令 → `PaperBroker` 本机撮合（佣金/印花税/滑点/T+1/涨跌停）→ 按流水号一对一理论 vs 实际对账 → 落盘报告。可用 `--reset-state` 重置模拟账户，或 `--state-dir /tmp/xxx` 隔离复现。
 
 **关键文件**：
 
@@ -180,6 +203,6 @@ cd 项目根目录
 | `data/local_state/paper_fills.jsonl` | 本机成交流水 |
 | `reports/local_execution_report.txt` | 对账与账户快照 |
 
-**实测验证**：2026-11-26 交易日生成 26 只目标标的、20 笔买单全部成交、0 笔未成交、偏差 5 bps；重启重跑后现金/持仓分文不差，无重复下单。
+**实测验证**：2026-11-26 交易日，日频+周频交集后 14 只目标标的、目标权重合计 0.70（受 5% 单票上限约束），14 笔买单全部成交、0 笔未成交、偏差 5 bps；现金 315,380.20、市值 684,072.00、总资产 999,452.20。WAL 与账本同时落盘，重启按流水号对账，无重复下单。
 
 **零依赖清单**：免费行情源（无需 Token）、LLM 无 Key 自动降级、告警无 Webhook 仅写本地日志、执行端本机撮合（无需券商账号）。真正零外部服务。

@@ -45,10 +45,12 @@ class PITAligner:
         dates = pd.to_datetime(trade_dates)
         result_frames: list[pd.DataFrame] = []
         for trade_date in dates:
-            # merge_asof：每个 symbol 取公告日 <= trade_date 的最后一条
+            # 每个 symbol 取公告日 <= trade_date 的**整条**最新快照。
+            # 不能用 groupby.last()：它会逐列跳过 NaN，导致新公告里缺失的字段
+            # 仍沿用旧公告的值，等于把过期财报当成最新财报。
             snapshot = wide.reset_index()
             snapshot = snapshot[snapshot[self.announce_col] <= trade_date]
-            latest = snapshot.sort_values(self.announce_col).groupby("symbol", as_index=False).last()
+            latest = snapshot.sort_values(self.announce_col).groupby("symbol").tail(1)
             latest.insert(0, "date", trade_date)
             result_frames.append(latest.set_index(["date", "symbol"]))
 

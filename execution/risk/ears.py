@@ -62,43 +62,51 @@ class EARSRiskEngine:
     def check(self, state: MarketState, intent: str) -> RiskVerdict:
         """intent: 'buy' 或 'sell'。"""
         if self._circuit_broken:
-            return RiskVerdict(RiskAction.CIRCUIT_BREAK, "熔断状态未解除，拒绝一切交易")
+            return RiskVerdict(
+                action=RiskAction.CIRCUIT_BREAK, reason="熔断状态未解除，拒绝一切交易"
+            )
 
-        # U - Unwanted: 熔断
-        if abs(state.daily_pnl_pct) >= self.rules.daily_drawdown_circuit_breaker:
+        # U - Unwanted: 熔断。只看亏损方向：上涨 3% 不是回撤，不能熔断。
+        if state.daily_pnl_pct <= -self.rules.daily_drawdown_circuit_breaker:
             self._circuit_broken = True
             log_risk_block("daily_drawdown", pnl=state.daily_pnl_pct, symbol=state.symbol)
-            return RiskVerdict(RiskAction.CIRCUIT_BREAK, "单日净值回撤触发熔断")
+            return RiskVerdict(
+                action=RiskAction.CIRCUIT_BREAK, reason="单日净值回撤触发熔断"
+            )
         if state.consecutive_order_failures >= self.rules.max_consecutive_order_failures:
             self._circuit_broken = True
             log_risk_block("order_failures", count=state.consecutive_order_failures)
-            return RiskVerdict(RiskAction.CIRCUIT_BREAK, "连续下单失败达上限，熔断")
+            return RiskVerdict(
+                action=RiskAction.CIRCUIT_BREAK, reason="连续下单失败达上限，熔断"
+            )
 
         # S - State-driven
         if state.is_st:
             log_risk_block("st_stock", symbol=state.symbol)
-            return RiskVerdict(RiskAction.BLOCK, "ST 标的排除")
+            return RiskVerdict(action=RiskAction.BLOCK, reason="ST 标的排除")
         if state.is_suspended:
             log_risk_block("suspended", symbol=state.symbol)
-            return RiskVerdict(RiskAction.BLOCK, "停牌标的排除")
+            return RiskVerdict(action=RiskAction.BLOCK, reason="停牌标的排除")
         if state.avg_turnover_20d < self.rules.liquidity_min_avg_turnover:
             log_risk_block("illiquid", symbol=state.symbol, turnover=state.avg_turnover_20d)
-            return RiskVerdict(RiskAction.BLOCK, "流动性不足排除")
+            return RiskVerdict(action=RiskAction.BLOCK, reason="流动性不足排除")
 
         # U - Ubiquitous: T+1
         if intent == "sell" and state.bought_today:
             log_risk_block("t_plus_1", symbol=state.symbol)
-            return RiskVerdict(RiskAction.BLOCK, "T+1：当日买入不可卖出")
+            return RiskVerdict(action=RiskAction.BLOCK, reason="T+1：当日买入不可卖出")
 
         # E - Event-driven
         if intent == "buy":
             if state.is_limit_up_locked and self.rules.block_limit_up_buy:
                 log_risk_block("limit_up_locked", symbol=state.symbol)
-                return RiskVerdict(RiskAction.BLOCK, "涨停封板未开板，拒绝买入")
+                return RiskVerdict(action=RiskAction.BLOCK, reason="涨停封板未开板，拒绝买入")
             sn = self.sentiment.get(state.symbol)
             if sn and sn.blocks_buy and self.rules.block_major_negative_news:
                 log_risk_block("major_negative", symbol=state.symbol, score=sn.score, event=sn.event_type)
-                return RiskVerdict(RiskAction.BLOCK, f"重大利空：{sn.event_type.value}")
+                return RiskVerdict(
+                    action=RiskAction.BLOCK, reason=f"重大利空：{sn.event_type.value}"
+                )
 
         exposure = 1.0
         # O - Optional: LLM 大盘择时
@@ -107,7 +115,9 @@ class EARSRiskEngine:
                 exposure = self.rules.max_gross_exposure_on_high_risk
                 log_risk_block("macro_high_risk", exposure=exposure)
 
-        return RiskVerdict(RiskAction.ALLOW, "风控通过", max_exposure_pct=exposure)
+        return RiskVerdict(
+            action=RiskAction.ALLOW, reason="风控通过", max_exposure_pct=exposure
+        )
 
     def _macro_risk_high(self) -> bool:
         # 预留：由 LLM 宏观评分模块注入，MVP 恒 False

@@ -9,13 +9,14 @@ from loguru import logger
 
 from llm.parsers.sentiment import SentimentResult
 from shared.schema.config import (
+    CapitalConfig,
+    EnvSettings,
     Frequency,
     SignalConfig,
     StrategyAllocation,
     TargetWeight,
 )
 from shared.schema.signal import SignalEnvelope, compute_checksum
-from shared.schema.config import EnvSettings
 
 
 def resolve_overlap(
@@ -33,11 +34,61 @@ def resolve_overlap(
     raise ValueError(f"未知重叠策略：{policy}")
 
 
+def cap_and_redistribute(
+    weights: dict[str, float], cap: float, total: float
+) -> dict[str, float]:
+    """按单票上限做 water-filling，尽可能把总权重做到 total。
+
+    - cap <= 0 或 total <= 0：返回空目标（空仓）
+    - 若标的数 × cap 不足 total：全部顶格，返回可达的最大总权重
+    """
+    positive = {s: max(float(w), 0.0) for s, w in weights.items() if float(w) > 0}
+    if not positive or cap <= 0 or total <= 0:
+        return {}
+    reachable = min(float(total), cap * len(positive))
+    active = dict(positive)
+    result: dict[str, float] = {}
+    remaining = reachable
+    while active and remaining > 1e-12:
+        active_sum = sum(active.values())
+        if active_sum <= 0:
+            break
+        scaled = {s: w * remaining / active_sum for s, w in active.items()}
+        over = {s: w for s, w in scaled.items() if w > cap + 1e-15}
+        if not over:
+            result.update(scaled)
+            remaining = 0.0
+            break
+        for s in over:
+            result[s] = cap
+            remaining -= cap
+            del active[s]
+    return {s: w for s, w in result.items() if w > 1e-12}
+
+
+def combine_envelopes(
+    envelopes: list[SignalEnvelope],
+    policy: str,
+    total: float,
+    cap: float,
+) -> dict[str, float]:
+    """按配置的 overlap_policy 合并多频率信号，并施加总仓位与单票上限。"""
+    maps = [{p.symbol: p.target_weight for p in env.payload} for env in envelopes]
+    maps = [m for m in maps if m]
+    if not maps:
+        return {}
+    combined = maps[0]
+    for other in maps[1:]:
+        combined = resolve_overlap(combined, other, policy)
+    return cap_and_redistribute(combined, cap, total)
+
+
 def generate_signal(
     predictions: dict[str, pd.DataFrame],
     allocation: StrategyAllocation,
     sentiment: dict[str, SentimentResult],
     trade_date: str,
+    capital: CapitalConfig | None = None,
 ) -> list[SignalEnvelope]:
     """生成每个频率的信号文件。
 
@@ -59,6 +110,10 @@ def generate_signal(
             continue
         top = positive.nlargest(strategy.topk, "score")
         weights = (top["score"] / top["score"].sum() * strategy.capital_weight).to_dict()
+        if capital is not None:
+            weights = cap_and_redistribute(
+                weights, capital.single_stock_max_pct, strategy.capital_weight
+            )
         by_freq.setdefault(strategy.frequency, {}).update(weights)
 
     envelopes: list[SignalEnvelope] = []

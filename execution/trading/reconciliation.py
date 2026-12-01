@@ -38,9 +38,20 @@ class ConsistencyChecker:
         if backtest_trades is None or backtest_trades.empty:
             return DeviationReport(trade_date, 0, 0, 0, 0.0, "无理论成交")
 
-        merged = backtest_trades.merge(
-            actual_trades, on=["symbol", "side"], suffixes=("_bt", "_act"), how="left"
-        )
+        # 优先按幂等流水号一对一匹配；没有流水号时按（symbol, side, volume）
+        # 加出现序号配对，避免一笔成交被多笔理论委托重复匹配。
+        if "remark" in backtest_trades.columns and "remark" in actual_trades.columns:
+            keys = ["remark"]
+            left, right = backtest_trades, actual_trades
+        else:
+            keys = ["symbol", "side"]
+            if "volume" in backtest_trades.columns and "volume" in actual_trades.columns:
+                keys.append("volume")
+            left, right = backtest_trades.copy(), actual_trades.copy()
+            left["_match_seq"] = left.groupby(keys).cumcount()
+            right["_match_seq"] = right.groupby(keys).cumcount()
+            keys.append("_match_seq")
+        merged = left.merge(right, on=keys, suffixes=("_bt", "_act"), how="left")
         filled = int(merged["price_act"].notna().sum())
         missing = len(merged) - filled
         dev = (merged["price_act"] - merged["price_bt"]).abs() / merged["price_bt"] * 10000

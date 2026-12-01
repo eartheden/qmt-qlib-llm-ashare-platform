@@ -8,9 +8,16 @@ import pandas as pd
 import pytest
 
 from execution.trading.paper_broker import MarketSnapshot, PaperBroker, PaperConfig
+from execution.trading.reconciliation import ConsistencyChecker
 from execution.trading.trader import OrderRequest, OrderSide, TraderConfig
-from research.factors.target_position import generate_signal
-from shared.schema.config import StrategyAllocation
+from execution.trading.wal import WALStatus
+from research.factors.target_position import (
+    cap_and_redistribute,
+    combine_envelopes,
+    generate_signal,
+)
+from shared.schema.config import CapitalConfig, StrategyAllocation
+from shared.schema.signal import SignalEnvelope
 
 
 def _request(symbol: str, side: str, qty: int = 100, price: float = 10.0,
@@ -131,3 +138,63 @@ def test_commission_minimum_applied(tmp_path: Path, side: str) -> None:
     fills = PaperBroker._read_jsonl(tmp_path / "paper_fills.jsonl")
     if fills:
         assert fills[0]["commission"] >= 5.0
+
+
+def test_target_weights_respect_single_stock_cap() -> None:
+    """配置里的单票 5% 上限必须真正生效，且总权重仍做到目标值。"""
+    symbols = [f"{600000 + i}.SH" for i in range(26)]
+    scores = pd.Series([1.0 / (i + 1) for i in range(len(symbols))], index=symbols)
+    capped = cap_and_redistribute(
+        {s: w / scores.sum() * 0.95 for s, w in scores.items()},
+        cap=0.05, total=0.95,
+    )
+    assert max(capped.values()) <= 0.05 + 1e-12
+    # 26 只 × 5% 上限足够承载 95%，water-filling 应把总权重补满
+    assert abs(sum(capped.values()) - 0.95) < 1e-9
+
+
+def test_combine_envelopes_uses_intersection_and_caps() -> None:
+    """日频+周频合并走配置的 intersection，输出受总仓位/单票上限约束。"""
+    def envelope(freq: str, weights: dict[str, float]) -> SignalEnvelope:
+        from research.factors.target_position import compute_checksum
+        from shared.schema.config import TargetWeight
+
+        payload = [TargetWeight(symbol=s, target_weight=w) for s, w in weights.items()]
+        return SignalEnvelope(
+            strategy_name="allocation", frequency=freq, trade_date="20261126",
+            generated_at="2026-11-26T15:00:00", checksum=compute_checksum(payload),
+            payload=payload,
+        )
+
+    daily = envelope("daily", {"000001.SZ": 0.3, "000002.SZ": 0.2})
+    weekly = envelope("weekly", {"000001.SZ": 0.2, "600519.SH": 0.3})
+    combined = combine_envelopes([daily, weekly], "intersection", 0.95, 0.05)
+    assert set(combined) == {"000001.SZ"}
+    assert combined["000001.SZ"] <= 0.05 + 1e-12
+
+
+def test_reconciliation_matches_one_to_one() -> None:
+    """同标的同方向多笔委托不得被一笔成交重复匹配。"""
+    bt = pd.DataFrame([
+        {"remark": "a_1", "symbol": "000001.SZ", "side": "buy", "price": 10.0, "volume": 100},
+        {"remark": "a_2", "symbol": "000001.SZ", "side": "buy", "price": 11.0, "volume": 100},
+    ])
+    act = pd.DataFrame([
+        {"remark": "a_2", "symbol": "000001.SZ", "side": "buy", "price": 11.0, "volume": 100},
+    ])
+    report = ConsistencyChecker().check(bt, act, "20261126")
+    assert report.total_orders == 2
+    assert report.filled_orders == 1
+    assert report.missing_orders == 1
+    assert report.price_deviation_bps == 0.0
+
+
+def test_wal_records_are_written_before_ledger(tmp_path: Path) -> None:
+    """本地撮合也必须留 WAL：先写 pending，再落 filled，重启可核对。"""
+    b = _broker(tmp_path)
+    b.submit_order(_request("000001.SZ", "buy", seq=1))
+    statuses = [r.status for r in b.wal.load("20261126")]
+    assert statuses[0] == WALStatus.PENDING
+    assert statuses[-1] == WALStatus.FILLED
+    report = b.recover_wal("20261126")
+    assert report.filled == 1

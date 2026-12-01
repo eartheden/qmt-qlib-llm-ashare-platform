@@ -121,6 +121,45 @@ def test_pit_uses_announcement_not_report_period() -> None:
     assert float(after_ann["ths_basic_eps"].iloc[0]) == 59.49  # 年报可见，中报尚未公告
 
 
+def test_pit_latest_row_does_not_mix_stale_fields() -> None:
+    """最新公告缺失的字段不得沿用上一份公告 —— 整条快照一起切换。"""
+    fin = pd.DataFrame({
+        "symbol": ["000001.SZ"] * 4,
+        "ann_date": ["20240101", "20240401", "20240401", "20240701"],
+        "report_period": ["20231231", "20240331", "20240331", "20240630"],
+        "field": ["eps", "eps", "roe", "roe"],
+        "value": [1.0, 2.0, 0.2, 0.3],
+    })
+    panel = PITAligner().align(fin, pd.Series(pd.to_datetime(["20240501", "20240801"])))
+    may = panel.loc[pd.Timestamp("2024-05-01")].iloc[0]
+    aug = panel.loc[pd.Timestamp("2024-08-01")].iloc[0]
+    assert float(may["eps"]) == 2.0 and float(may["roe"]) == 0.2
+    # 7 月公告只披露 roe：快照必须整条切到 7 月，eps 为 NaN，不能沿用 4 月的 2.0
+    assert pd.Timestamp(aug["ann_date"]) == pd.Timestamp("2024-07-01")
+    assert pd.isna(aug["eps"])
+    assert float(aug["roe"]) == 0.3
+
+
+def test_backtest_volume_participation_limit() -> None:
+    """回测必须尊重当日成交量参与率，不能假设无限流动性。"""
+    dates = pd.date_range("2024-01-01", periods=4, freq="B")
+    symbols = ["000001.SZ", "600519.SH"]
+    idx = pd.MultiIndex.from_product([dates, symbols], names=["date", "symbol"])
+    preds = pd.DataFrame({"pred": [1.0, 0.0] * len(dates)}, index=idx)
+    rows = []
+    for d in dates:
+        for s in symbols:
+            rows.append({
+                "date": d, "symbol": s, "close": 10.0, "pct_chg": 0.0,
+                "volume": 1_000.0 if s == "000001.SZ" else 1_000_000.0,
+            })
+    raw = pd.DataFrame(rows)
+    # capital=100_000, topk=1 -> 每票 100_000 元；低价股当日成交额仅 1 万元，
+    # 1% 参与率上限 100 元，必须拒买；高价股当日成交额 1000 万，允许买入。
+    result = TopkDropoutBacktest(topk=1, n_drop=0, capital=100_000).run(preds, raw)
+    assert result.turnover == 0.0
+
+
 def test_financial_without_real_announcement_rejected() -> None:
     """财务数据无真实公告日必须拒绝入库。"""
     bad = pd.DataFrame({"symbol": ["600519.SH"], "ann_date": [None], "value": [1.0]})

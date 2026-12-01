@@ -228,11 +228,13 @@ class EnvSettings(BaseSettings):
     LLM_BASE_URL: str = "https://api.deepseek.com/v1"
     QLIB_DATA_DIR: Path = Field(default=Path("./.qlib"))
     SIGNAL_DIR: Path = Field(default=Path("./shared/signal/inbox"))
+    PAPER_STATE_DIR: Path = Field(default=Path("./data/local_state"))
+    QMT_DATA_DIR: Path = Field(default=Path(""))
     WEBHOOK_URL: str = ""
     QMT_ACCOUNT_ID: str = ""
     LOG_LEVEL: str = "INFO"
 
-    @field_validator("SIGNAL_DIR", "QLIB_DATA_DIR", mode="before")
+    @field_validator("SIGNAL_DIR", "QLIB_DATA_DIR", "PAPER_STATE_DIR", mode="before")
     @classmethod
     def _to_path(cls, v: object) -> Path:
         return Path(str(v))
