@@ -34,8 +34,13 @@ llm = [
 execution = [
     "apscheduler>=3.10.4",
 ]
+web = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+]
 test = [
     "pytest>=8.3",
+    "httpx2>=2.0",
 ]
 
 [build-system]

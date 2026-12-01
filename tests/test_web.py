@@ -1,0 +1,72 @@
+"""本地 Web 控制台不变量测试：数据真实性 / 白名单 / 运行状态结构。"""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from web.app import app
+
+
+@pytest.fixture(scope="module")
+def client() -> TestClient:
+    with TestClient(app) as c:
+        yield c
+
+
+def test_health_is_local_only(client: TestClient) -> None:
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert r.json()["host"] == "127.0.0.1"
+
+
+def test_overview_returns_real_metrics(client: TestClient) -> None:
+    d = client.get("/api/overview").json()
+    m = d["metrics"]
+    assert m["n_windows"] == 33
+    assert abs(m["annualized_return"] - 0.0633656) < 1e-4
+    assert len(d["equity"]["dates"]) > 100
+    assert d["account"]["n_positions"] == 20
+    assert d["system"]["mode"] == "本地模拟（PaperBroker）"
+
+
+def test_backtest_report_and_benchmark_yearly(client: TestClient) -> None:
+    d = client.get("/api/backtest").json()
+    assert "回测报告" in d["report"]
+    assert d["metrics"]["yearly_benchmark"]["2024"] == pytest.approx(0.2186)
+
+
+def test_account_positions_have_market_values(client: TestClient) -> None:
+    d = client.get("/api/account").json()
+    positions = d["positions"]
+    assert len(positions) == 20
+    assert all("last_price" in p and "pnl" in p for p in positions)
+    assert d["snapshot"]["total_asset"] > 0
+
+
+def test_ledger_and_signals_are_real(client: TestClient) -> None:
+    ledger = client.get("/api/ledger").json()
+    assert len(ledger["orders"]) == 20
+    assert all(o["status"] == "filled" for o in ledger["orders"])
+    signals = client.get("/api/signals").json()["items"]
+    assert len(signals) >= 1
+    assert all(len(s["checksum"]) == 12 for s in signals)
+
+
+def test_run_status_has_required_keys(client: TestClient) -> None:
+    d = client.get("/api/run/status").json()
+    for key in ("running", "started_at", "finished_at", "returncode", "command", "log"):
+        assert key in d
+
+
+def test_run_rejects_unknown_action(client: TestClient) -> None:
+    r = client.post("/api/run", json={"action": "rm -rf /"})
+    assert r.status_code == 400
+    assert "不支持" in r.json()["detail"]
+
+
+def test_index_page_served(client: TestClient) -> None:
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "本地控制台" in r.text
+    assert "/static/app.js" in r.text
